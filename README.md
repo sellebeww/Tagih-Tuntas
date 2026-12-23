@@ -8,7 +8,7 @@
 
 <p><img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white&labelColor=3a3f47" alt="Next.js 16"> <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white&labelColor=3a3f47" alt="React 19"> <img src="https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white&labelColor=3a3f47" alt="TypeScript 5"> <img src="https://img.shields.io/badge/Tailwind-4-38BDF8?logo=tailwindcss&logoColor=white&labelColor=3a3f47" alt="Tailwind 4"> <img src="https://img.shields.io/badge/mode-demo%20%28data%20fiktif%29-d4a017?labelColor=3a3f47" alt="mode demo (data fiktif)"> <img src="https://img.shields.io/badge/license-All%20rights%20reserved-1e3a8a?labelColor=3a3f47" alt="license All rights reserved"></p>
 
-<p><a href="https://tagih-tuntas.vercel.app"><b>Lihat halaman profil &rarr;</b></a><br><sub>Ruang kerja <code>/aplikasi</code> di alamat ini belum aktif (diperiksa 23 Desember 2026: API hanya menerima localhost). Untuk mencobanya, jalankan secara lokal.</sub></p>
+<p><a href="https://tagih-tuntas.vercel.app"><b>Lihat halaman profil &rarr;</b></a><br><sub>Ruang kerja <code>/aplikasi</code> di alamat ini memerlukan kata sandi dari pemilik. Tanpa kata sandi, jalankan secara lokal.</sub></p>
 </div>
 
 Tidak memegang dana, tidak memberi pembiayaan, tidak mengirim pesan otomatis, dan tidak terintegrasi dengan bank, akuntansi, atau e-Faktur. Semua data seed fiktif.
@@ -34,9 +34,9 @@ Tidak memegang dana, tidak memberi pembiayaan, tidak mengirim pesan otomatis, da
 | Audit, impor, dan ekspor CSV | Berfungsi | Penyebab dipilih manual; hasil impor masuk ke data audit, bukan daftar invoice | [csv.ts](src/core/csv.ts), [engine.ts](src/core/engine.ts) (`audit`) |
 | Evaluasi perbandingan proses | **Simulasi** | Persentase pengurangan dan biaya staf adalah asumsi | [engine.ts](src/core/engine.ts) (`comparison`), [config.ts](src/core/config.ts) |
 | Skenario uji S1 sampai S8 | **Simulasi** | Contoh aturan pada data seed | [aplikasi/page.tsx](src/app/aplikasi/page.tsx) (`Scenarios`) |
-| Login satu kata sandi dan penyimpanan Redis | Berfungsi bila dikonfigurasi | Redis diuji dengan tiruan, bukan layanan nyata. Pemeriksaan sandi dan sesi punya tes unit; alur login di browser belum diuji otomatis | [http.ts](src/server/http.ts), [store.ts](src/server/store.ts) (`withDB`), [api/login](src/app/api/login/route.ts) |
+| Login satu kata sandi dan penyimpanan hosting | Berfungsi bila dikonfigurasi | Vercel Blob dan login diuji manual di situs produksi (23 Desember 2026). Redis hanya diuji dengan tiruan. Alur login di browser belum masuk tes otomatis | [http.ts](src/server/http.ts), [store.ts](src/server/store.ts) (`withDB`), [api/login](src/app/api/login/route.ts) |
 
-Satu-satunya layanan luar yang dipanggil kode di `src/` adalah Redis (REST), dan hanya bila variabelnya diisi.
+Satu-satunya layanan luar yang dipanggil kode di `src/` adalah penyimpanan hosting (Vercel Blob atau Redis REST), dan hanya bila variabelnya diisi.
 
 ## Tampilan
 
@@ -63,13 +63,13 @@ npm install && npm start
 
 Buka http://127.0.0.1:3000 (profil perusahaan) atau http://127.0.0.1:3000/aplikasi (aplikasi). Server terikat loopback. Data dibuat otomatis di `data/db.json` (diabaikan Git). Menu **Skenario uji → Reset seluruh data demo** mengembalikan data awal.
 
-Variabel lingkungan opsional: `TAGIH_DATA_FILE` mengganti lokasi berkas data. Pemakaian lokal tidak memerlukan rahasia; deploy memakai dua rahasia, `APP_PASSWORD` dan `KV_REST_API_TOKEN`, yang tidak boleh di-commit.
+Variabel lingkungan opsional: `TAGIH_DATA_FILE` mengganti lokasi berkas data. Pemakaian lokal tidak memerlukan rahasia; deploy memakai dua rahasia, `APP_PASSWORD` dan token penyimpanan (`BLOB_READ_WRITE_TOKEN` atau `KV_REST_API_TOKEN`), yang tidak boleh di-commit.
 
 ## Deploy ke Vercel
 
-1. Impor repo di Vercel, lalu tambahkan **Upstash Redis** lewat Marketplace (mengisi `KV_REST_API_URL` dan `KV_REST_API_TOKEN`).
-2. Tambahkan variabel `APP_PASSWORD` (kata sandi untuk membuka `/aplikasi`).
-3. Deploy. Seluruh data tersimpan sebagai satu kunci di Redis dan dibuat otomatis pada akses pertama.
+1. Impor repo di Vercel, lalu buat penyimpanan **Vercel Blob** dengan akses **private** dan hubungkan ke proyek (mengisi `BLOB_READ_WRITE_TOKEN`). Alternatifnya **Upstash Redis** lewat Marketplace (mengisi `KV_REST_API_URL` dan `KV_REST_API_TOKEN`); bila keduanya ada, Redis yang dipakai.
+2. Tambahkan variabel `APP_PASSWORD` (kata sandi untuk membuka `/aplikasi`). Pakai nilai acak yang panjang karena percobaan masuk tidak dibatasi.
+3. Deploy. Seluruh data tersimpan sebagai satu dokumen JSON dan dibuat otomatis pada akses pertama.
 
 Tanpa `APP_PASSWORD`, API tetap hanya menerima localhost (aman secara bawaan). Dengan `APP_PASSWORD`, tautan pembeli (`/beli/[token]`) tetap bisa dibuka tanpa login dan dilindungi token sekali pakai. Lihat [.env.example](.env.example).
 
@@ -84,7 +84,7 @@ Tanpa `APP_PASSWORD`, API tetap hanya menerima localhost (aman secara bawaan). D
 ## Struktur
 
 - `src/core`: logika murni tanpa UI/database: `model`, `config` (semua parameter asumsi), `seed`, `engine` (kelengkapan, siklus, diagnosis, status, audit, evaluasi), `csv`, `validation`.
-- `src/server`: `store` (JSON lokal atau Redis, mutasi, token pembeli) dan `http` (guard permintaan, sesi login).
+- `src/server`: `store` (JSON lokal, Vercel Blob, atau Redis; mutasi, token pembeli) dan `http` (guard permintaan, sesi login).
 - `src/app`: `/` profil perusahaan, `/aplikasi` aplikasi vendor, `/beli/[token]` tampilan pembeli, `api/data`, `api/buyer`, dan `api/login`.
 - `tests`, `e2e`: tes unit/integrasi dan tes browser. `examples/audit.csv`: contoh impor.
 - `docs/audit`: laporan audit, model ancaman, dan keputusan. Ringkasan temuan di [AUDIT.md](AUDIT.md).
@@ -114,10 +114,10 @@ Pada data seed (150 invoice fiktif dari lima vendor), administratif hanya 42% ha
 ## Batasan
 
 - **Autentikasi hanya satu kata sandi bersama**, tanpa pembatasan percobaan masuk dan tanpa otorisasi per vendor: siapa pun yang masuk dapat membaca semua vendor. Cukup untuk demo, bukan untuk data pelanggan nyata. Tanpa `APP_PASSWORD`, API hanya menerima localhost.
-- Data satu dokumen JSON (berkas lokal atau satu kunci Redis); penulis bersamaan berlaku yang terakhir menang. Tidak ada backup otomatis.
+- Data satu dokumen JSON (berkas lokal, Vercel Blob, atau satu kunci Redis). Di Vercel Blob, tulisan yang bentrok diulang di atas data terbaru; di Redis, yang terakhir menang. Tidak ada backup otomatis.
 - Metadata dokumen diisi manual: tanpa OCR, tanda tangan digital, pembayaran, atau integrasi eksternal. Kontak hanya metadata kanal.
 - Diuji di Chrome desktop dan viewport 390×844; Safari, Firefox, dan perangkat fisik belum diuji.
 
 ## Verifikasi
 
-Dijalankan 23 Desember 2026: 46 tes Vitest, 7 alur Playwright (build produksi, database temporer), TypeScript, Prettier, dan build produksi lulus. Detail temuan dan keputusan: [docs/audit](docs/audit).
+Dijalankan 23 Desember 2026: 47 tes Vitest, 7 alur Playwright (build produksi, database temporer), TypeScript, Prettier, dan build produksi lulus. Detail temuan dan keputusan: [docs/audit](docs/audit).

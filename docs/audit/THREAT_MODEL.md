@@ -1,6 +1,6 @@
 # Model Ancaman — Tagih Tuntas (19 Oktober 2026)
 
-Aplikasi lokal Next.js 16 (App Router) + berkas JSON (`data/db.json`), satu proses Node, terikat `127.0.0.1`. Secara bawaan tanpa autentikasi dan hanya menerima localhost. Mode hosting (Vercel + Redis) menambahkan kata sandi bersama `APP_PASSWORD`, cookie sesi HMAC, dan pembatasan percobaan masuk best-effort; tetap tanpa otorisasi per vendor.
+Aplikasi lokal Next.js 16 (App Router) + berkas JSON (`data/db.json`), satu proses Node, terikat `127.0.0.1`. Secara bawaan tanpa autentikasi dan hanya menerima localhost. Mode hosting (Vercel + Blob privat atau Redis) menambahkan kata sandi bersama `APP_PASSWORD` dan cookie sesi HMAC; tanpa pembatasan percobaan masuk dan tanpa otorisasi per vendor.
 
 ## Aset
 
