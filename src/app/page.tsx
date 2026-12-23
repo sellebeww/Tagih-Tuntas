@@ -15,48 +15,48 @@ const icon = (d: string) => (
 const services = [
   {
     t: "Cek kelengkapan dokumen",
-    d: "Faktur pajak, PO, BAST, cap dan tanda tangan dicocokkan dengan profil syarat bayar tiap pelanggan sebelum invoice dikirim.",
+    d: "Metadata faktur pajak, PO, BAST, cap, dan tanda tangan dicocokkan dengan profil syarat bayar tiap pelanggan sebelum invoice ditandai dikirim.",
     i: "M7 3h7l5 5v13H7zM14 3v5h5M10 13l2 2 4-4",
   },
   {
     t: "Kalkulasi siklus bayar",
-    d: "Hari tukar faktur, cut-off, dan payment run dihitung otomatis sehingga estimasi tanggal bayar realistis, bukan tebakan.",
+    d: "Hari tukar faktur, cut-off, dan payment run dipakai untuk menghitung estimasi tanggal bayar. Hasilnya perkiraan, bukan janji pembeli.",
     i: "M4 6h16v14H4zM4 10h16M9 3v5M15 3v5M9 15h2",
   },
   {
     t: "Diagnosis hambatan",
-    d: "Delapan kategori hambatan, dari dokumen kurang hingga sengketa nominal, lengkap dengan tingkat keyakinan dan bukti.",
+    d: "Delapan kategori hambatan, dari dokumen kurang hingga sengketa nominal, lengkap dengan tingkat keyakinan dan sinyal yang mendasarinya.",
     i: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M8 11h6",
   },
   {
     t: "Antrean kerja prioritas",
-    d: "Invoice diurutkan berdasarkan nilai, umur hambatan, dan peluang selesai supaya tim fokus pada yang paling berdampak.",
+    d: "Invoice diurutkan berdasarkan nilai, umur hambatan, dan asumsi peluang selesai supaya tim tahu mana yang dikerjakan lebih dulu.",
     i: "M4 6h16M4 12h10M4 18h6M18 14v6M15 17l3 3 3-3",
   },
   {
     t: "Tautan pembeli aman",
-    d: "Pembeli mengonfirmasi penerimaan atau mengunggah dokumen lewat tautan sekali pakai yang kedaluwarsa dalam 72 jam.",
+    d: "Pembeli mengonfirmasi penerimaan atau mengisi metadata dokumen lewat tautan sekali pakai yang kedaluwarsa dalam 72 jam.",
     i: "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",
   },
   {
     t: "Audit & evaluasi",
-    d: "Impor invoice lama untuk melihat pola keterlambatan, lalu ukur dampak perbaikan dengan perbandingan yang jujur.",
+    d: "Impor invoice lama untuk melihat pola keterlambatan, lalu bandingkan proses kerja lewat simulasi berbasis angka asumsi.",
     i: "M4 20V10M10 20V4M16 20v-7M22 20H2",
   },
 ];
 const steps = [
-  ["Catat invoice", "Buat draft atau impor CSV invoice yang sedang berjalan."],
+  ["Catat invoice", "Buat draft invoice untuk pelanggan yang sudah terdaftar."],
   [
     "Periksa syarat",
-    "Sistem menolak pengiriman sampai seluruh syarat pelanggan terpenuhi.",
+    "Invoice belum bisa ditandai dikirim sampai metadata dokumennya memenuhi syarat pelanggan.",
   ],
   [
     "Arahkan hambatan",
-    "Setiap hambatan dikirim ke pemiliknya: penerima barang, pengadaan, atau AP.",
+    "Setiap hambatan diberi penanggung jawab, misalnya penerima barang, pengadaan, atau AP. Tim Anda yang menghubungi.",
   ],
   [
     "Tuntas dibayar",
-    "Jadwal dikonfirmasi, pelunasan dicatat, dan tautan aktif otomatis dicabut.",
+    "Tim Anda mencatat jadwal dan pelunasan, lalu tautan pembeli yang masih aktif otomatis dicabut.",
   ],
 ];
 const values = [
@@ -119,11 +119,10 @@ export default function CompanyProfile() {
               <em>bayar tuntas.</em>
             </h1>
             <p className="cp-lead">
-              Di B2B Indonesia, invoice jarang tertahan karena pembeli tidak
-              punya uang. Lebih sering karena faktur pajak belum lengkap, BAST
-              belum ditandatangani, atau lewat cut-off tukar faktur. Tagih
-              Tuntas menemukan hambatannya dan mengarahkan langkah yang tepat ke
-              orang yang tepat.
+              Invoice B2B tidak selalu tertahan karena pembeli tidak punya uang.
+              Bisa jadi faktur pajak belum lengkap, BAST belum ditandatangani,
+              atau lewat cut-off tukar faktur. Tagih Tuntas membantu mengenali
+              hambatannya dan menyarankan langkah serta penanggung jawabnya.
             </p>
             <div className="cp-cta">
               <a className="cp-btn big" href="/aplikasi">
@@ -184,8 +183,8 @@ export default function CompanyProfile() {
             <p className="cp-kicker">Tentang kami</p>
             <h2>Piutang bukan soal menagih lebih keras, tapi lebih jelas.</h2>
             <p>
-              Tagih Tuntas lahir dari satu pengamatan sederhana: tim keuangan
-              vendor menghabiskan waktu berhari-hari menelepon pembeli, padahal
+              Tagih Tuntas berangkat dari satu dugaan sederhana: tim keuangan
+              vendor bisa menghabiskan banyak waktu menelepon pembeli, padahal
               invoice tertahan karena satu dokumen yang kurang atau satu tanda
               tangan yang belum ada. Kami membangun ruang kerja yang membuat
               setiap invoice punya langkah berikutnya yang jelas.
