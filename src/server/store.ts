@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
+import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
 import { DB, Invoice, BuyerAction, Category } from "../core/model";
 import { seed } from "../core/seed";
 import { config } from "../core/config";
@@ -37,14 +38,18 @@ function initialDB() {
   }
   return db;
 }
-// Hosted mode (e.g. Vercel + Upstash Redis): the whole DB is one key, loaded
-// into `hosted` for the synchronous store functions and written back after.
-// Concurrent writers are last-write-wins.
+// Hosted mode: the whole DB is one document in Upstash Redis or a private Vercel
+// Blob, loaded into `hosted` for the synchronous store functions and written back
+// only after save(). Blob writes are conditional; Redis is last-write-wins.
 const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const kvToken =
   process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
 const kvKey = "tagih-tuntas:db";
+const useKv = !!(kvUrl && kvToken);
+const isHosted = useKv || !!process.env.BLOB_READ_WRITE_TOKEN;
+const blobPath = "db.json";
 let hosted: DB | undefined;
+let dirty = false;
 async function kv(path: string, body?: string) {
   const r = await fetch(`${kvUrl}/${path}`, {
     method: body === undefined ? "GET" : "POST",
@@ -55,16 +60,44 @@ async function kv(path: string, body?: string) {
   if (!r.ok) throw Error("Penyimpanan data tidak dapat dihubungi.");
   return (await r.json()).result as string | null;
 }
+async function load(): Promise<{ text: string | null; etag?: string }> {
+  if (useKv) return { text: await kv(`get/${kvKey}`) };
+  const r = await get(blobPath, { access: "private", useCache: false });
+  if (!r) return { text: null };
+  if (r.statusCode !== 200)
+    throw Error("Penyimpanan data tidak dapat dihubungi.");
+  return { text: await new Response(r.stream).text(), etag: r.blob.etag };
+}
+async function store(text: string, etag?: string) {
+  if (useKv) return void (await kv(`set/${kvKey}`, text));
+  await put(blobPath, text, {
+    access: "private",
+    contentType: "application/json",
+    allowOverwrite: !!etag,
+    ifMatch: etag,
+  });
+}
 export async function withDB<T>(work: () => T): Promise<T> {
-  if (!kvUrl || !kvToken) return work();
-  const saved = await kv(`get/${kvKey}`);
-  hosted = saved ? JSON.parse(saved) : initialDB();
-  const result = work();
-  await kv(`set/${kvKey}`, JSON.stringify(hosted));
-  return result;
+  if (!isHosted) return work();
+  for (let attempt = 1; ; attempt++) {
+    const { text, etag } = await load();
+    // No await between here and the snapshot: `hosted` is shared by requests.
+    hosted = text ? JSON.parse(text) : initialDB();
+    dirty = !text;
+    const result = work();
+    if (!dirty) return result;
+    const snapshot = JSON.stringify(hosted);
+    try {
+      await store(snapshot, etag);
+      return result;
+    } catch (e) {
+      // Someone else wrote first: redo the work on their version.
+      if (!(e instanceof BlobPreconditionFailedError) || attempt === 3) throw e;
+    }
+  }
 }
 export function read(): DB {
-  if (kvUrl && kvToken) return hosted!;
+  if (isHosted) return hosted!;
   if (!fs.existsSync(file)) {
     const db = initialDB();
     save(db);
@@ -73,8 +106,9 @@ export function read(): DB {
   return JSON.parse(fs.readFileSync(file, "utf8"));
 }
 export function save(db: DB) {
-  if (kvUrl && kvToken) {
+  if (isHosted) {
     hosted = db;
+    dirty = true;
     return;
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
