@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import {
+  BlobNotFoundError,
+  BlobPreconditionFailedError,
+  get,
+  head,
+  put,
+} from "@vercel/blob";
 import { DB, Invoice, BuyerAction, Category } from "../core/model";
 import { seed } from "../core/seed";
 import { config } from "../core/config";
@@ -62,11 +68,17 @@ async function kv(path: string, body?: string) {
 }
 async function load(): Promise<{ text: string | null; etag?: string }> {
   if (useKv) return { text: await kv(`get/${kvKey}`) };
+  // get()'s own etag is rejected by ifMatch. head() runs first so a write landing
+  // in between shows up as a conflict instead of being overwritten.
+  const meta = await head(blobPath).catch((e) => {
+    if (e instanceof BlobNotFoundError) return null;
+    throw e;
+  });
+  if (!meta) return { text: null };
   const r = await get(blobPath, { access: "private", useCache: false });
-  if (!r) return { text: null };
-  if (r.statusCode !== 200)
+  if (r?.statusCode !== 200)
     throw Error("Penyimpanan data tidak dapat dihubungi.");
-  return { text: await new Response(r.stream).text(), etag: r.blob.etag };
+  return { text: await new Response(r.stream).text(), etag: meta.etag };
 }
 async function store(text: string, etag?: string) {
   if (useKv) return void (await kv(`set/${kvKey}`, text));
@@ -92,7 +104,9 @@ export async function withDB<T>(work: () => T): Promise<T> {
       return result;
     } catch (e) {
       // Someone else wrote first: redo the work on their version.
-      if (!(e instanceof BlobPreconditionFailedError) || attempt === 3) throw e;
+      if (!(e instanceof BlobPreconditionFailedError)) throw e;
+      if (attempt === 5)
+        throw Error("Data baru saja diubah pihak lain. Coba lagi.");
     }
   }
 }

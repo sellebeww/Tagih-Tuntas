@@ -30,14 +30,20 @@ it("blob mode writes only on mutation and redoes the work after a conflicting wr
     conflicts = 0,
     writes = 0;
   class BlobPreconditionFailedError extends Error {}
+  class BlobNotFoundError extends Error {}
   vi.doMock("@vercel/blob", () => ({
     BlobPreconditionFailedError,
+    BlobNotFoundError,
+    head: async () => {
+      if (!version) throw new BlobNotFoundError();
+      return { etag: String(version) };
+    },
     get: async () =>
       version
         ? {
             statusCode: 200,
             stream: new Response(text).body,
-            blob: { etag: String(version) },
+            blob: { etag: `W/${version}` },
           }
         : null,
     put: async (_: string, body: string, o: { ifMatch?: string }) => {
